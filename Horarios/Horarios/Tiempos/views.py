@@ -1,7 +1,7 @@
 from django.http import JsonResponse, request
 from django.shortcuts import render
 
-from .models import BloqueHorario, Horario
+from .models import BloqueHorario, Curso, Docente, Horario
 
 
 def Horarios_create(request):
@@ -38,6 +38,29 @@ def Horarios_create(request):
     )
     
 def datos_de_viaje_pruba(json_data):
-    print(json_data)
     
-    return JsonResponse({"message": "Datos recibidos correctamente."})
+    actividades = Docente.objects.all()
+    
+    return JsonResponse({
+        "datos" : list(actividades.values())
+    })
+    
+
+from django.shortcuts import render
+
+def pagina_viaje(request):
+    return render(request, "pagina_viaje.html")
+
+def guardar_datos(request):
+    if request.method == 'POST':
+        nombre = request.POST.get('nombre')
+        apellido = request.POST.get('apellido')
+        # Aquí puedes guardar los datos en la base de datos o realizar otras acciones necesarias
+        return JsonResponse({'mensaje': 'Datos guardados correctamente'})
+    else:
+        return JsonResponse({'error': 'Método no permitido'}, status=405)
+    
+    ultimo_orden = Docente.objects.aggregate(Max('orden'))['orden__max'] or 0
+    nuevo_orden = ultimo_orden + 1
+    
+

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+<h1>Contenedores de Viaje</h1>
+<div id="Contenedores"></div>
+<script>
+    $.ajax({
+        url: "/horarios_create/prueba/",
+        type: "GET",
+        dataType: "json",
+        success: function(data) {
+            console.log(data);
+            $("#Contenedores").html("<ul>" + data.datos.map(function(item) {
+                return "<li>" + item.nombres + " - " + item.codigo_docente + "</li>";
+            }).join("") + "</ul>");
+        },
+    }); 
+</script>
+
+</body>
+</html>

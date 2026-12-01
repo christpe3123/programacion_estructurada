@@ -1,6 +1,7 @@
 import json
 
 from django.db import transaction
+from django.db.models import ProtectedError
 from django.http import JsonResponse
 from django.shortcuts import render
 
@@ -141,4 +142,38 @@ def guardar_datos(request):
     return JsonResponse({
         "mensaje": f"Se guardaron {len(guardados)} docente(s) en la base de datos.",
         "docentes": guardados,
+    })
+
+
+def eliminar_docente(request, docente_id):
+    """Elimina un docente de db.sqlite3.
+
+    Recibe el id del docente en la URL y se invoca por POST (con el token
+    CSRF incluido). Si el docente está siendo usado por un horario, la
+    eliminación se rechaza porque la relación usa ``on_delete=PROTECT``.
+    """
+    if request.method != "POST":
+        return JsonResponse({"error": "Método no permitido"}, status=405)
+
+    docente = Docente.objects.filter(pk=docente_id).first()
+    if docente is None:
+        return JsonResponse({"error": "El docente indicado no existe."}, status=404)
+
+    try:
+        with transaction.atomic():
+            docente.delete()
+    except ProtectedError:
+        return JsonResponse(
+            {
+                "error": (
+                    "No se puede eliminar: el docente tiene horarios "
+                    "asignados en la base de datos."
+                )
+            },
+            status=409,
+        )
+
+    return JsonResponse({
+        "mensaje": f"Se eliminó el docente {docente.apellidos}, {docente.nombres}.",
+        "id": docente_id,
     })

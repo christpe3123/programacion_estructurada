@@ -84,6 +84,21 @@
             background: transparent;
             color: inherit;
         }
+
+        .btn-eliminar {
+            padding: 0.35rem 0.7rem;
+            border-color: #b91c1c;
+            background: #b91c1c;
+            white-space: nowrap;
+        }
+
+        .btn-eliminar:hover {
+            background: #991b1b;
+        }
+
+        td.acciones {
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -105,6 +120,7 @@
 <script>
     var URL_DATOS = "{% url 'datos_de_viaje_pruba' %}";
     var URL_GUARDAR = "{% url 'guardar_datos' %}";
+    var URL_ELIMINAR = "{% url 'eliminar_docente' docente_id=0 %}";
 
     var editando = false;
     var CAMPOS = ["codigo_docente", "nombres", "apellidos", "especialidad"];
@@ -123,12 +139,26 @@
         });
     }
 
+    function crearBotonEliminar(docente) {
+        return $("<button>", {
+            type: "button",
+            "class": "btn-eliminar",
+            "data-id": docente.id || "",
+            "data-nombre": [docente.apellidos, docente.nombres]
+                .filter(Boolean)
+                .join(", "),
+            text: "Eliminar"
+        });
+    }
+
     function crearFila(docente) {
         var $fila = $("<tr>").attr("data-id", docente.id || "");
 
         CAMPOS.forEach(function (campo) {
             $fila.append($("<td>").append(crearInput(campo, docente[campo])));
         });
+
+        $fila.append($("<td>", { "class": "acciones" }).append(crearBotonEliminar(docente)));
 
         return $fila;
     }
@@ -140,7 +170,8 @@
                 $("<th>").text("Código"),
                 $("<th>").text("Nombres"),
                 $("<th>").text("Apellidos"),
-                $("<th>").text("Especialidad")
+                $("<th>").text("Especialidad"),
+                $("<th>").text("Acciones")
             )
         );
         var $cuerpo = $("<tbody>");
@@ -247,6 +278,47 @@
                     true
                 );
                 $boton.prop("disabled", false);
+            });
+    });
+
+    $("#Contenedores").on("click", ".btn-eliminar", function () {
+        var $boton = $(this);
+        var $fila = $boton.closest("tr");
+        var id = $boton.attr("data-id") || $fila.attr("data-id");
+        var nombre = $boton.attr("data-nombre") || "";
+
+        if (!id) {
+            $fila.remove();
+            mostrarMensaje("Fila nueva descartada.");
+            return;
+        }
+
+        if (!confirm("¿Eliminar " + (nombre || "este docente") + "? Esta acción no se puede deshacer.")) {
+            return;
+        }
+
+        $boton.prop("disabled", true).text("Eliminando...");
+        mostrarMensaje("Eliminando...");
+
+        $.ajax({
+            url: URL_ELIMINAR.replace("/0/", "/" + id + "/"),
+            type: "POST",
+            dataType: "json",
+            data: {
+                csrfmiddlewaretoken: $('input[name="csrfmiddlewaretoken"]').val()
+            }
+        })
+            .done(function (data) {
+                mostrarMensaje(data.mensaje || "Docente eliminado correctamente.");
+                cargar();
+            })
+            .fail(function (xhr) {
+                var respuesta = xhr.responseJSON || {};
+                mostrarMensaje(
+                    respuesta.error || "No se pudo eliminar el docente.",
+                    true
+                );
+                $boton.prop("disabled", false).text("Eliminar");
             });
     });
 

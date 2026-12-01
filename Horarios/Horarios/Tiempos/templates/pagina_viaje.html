@@ -1,26 +1,256 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Contenedores de Viaje</title>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2rem auto;
+            max-width: 900px;
+            color: #1f2937;
+        }
+
+        h1 {
+            color: #1d4ed8;
+            text-align: center;
+        }
+
+        .barra {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            padding: 0.5rem 1rem;
+            border: 1px solid #1d4ed8;
+            border-radius: 6px;
+            background: #1d4ed8;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #cbd5e1;
+            border-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        #mensaje {
+            text-align: center;
+            min-height: 1.5rem;
+            font-weight: bold;
+        }
+
+        #mensaje.error {
+            color: #b91c1c;
+        }
+
+        #Contenedores {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            border: 1px solid #dbe3ef;
+            padding: 0.5rem;
+            text-align: left;
+        }
+
+        thead th {
+            background: #1d4ed8;
+            color: #fff;
+        }
+
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 0.35rem;
+            border: 1px solid #dbe3ef;
+            border-radius: 4px;
+        }
+
+        input:disabled {
+            border-color: transparent;
+            background: transparent;
+            color: inherit;
+        }
+    </style>
 </head>
 <body>
 <h1>Contenedores de Viaje</h1>
+
+{% csrf_token %}
+
+<div class="barra">
+    <button id="recargar" type="button">Recargar</button>
+    <button id="editar" type="button">Editar</button>
+    <button id="agregar" type="button" disabled>Agregar docente</button>
+    <button id="guardar" type="button" disabled>Guardar</button>
+</div>
+
+<p id="mensaje"></p>
+
 <div id="Contenedores"></div>
+
 <script>
-    $.ajax({
-        url: "/horarios_create/prueba/",
-        type: "GET",
-        dataType: "json",
-        success: function(data) {
-            console.log(data);
-            $("#Contenedores").html("<ul>" + data.datos.map(function(item) {
-                return "<li>" + item.nombres + " - " + item.codigo_docente + "</li>";
-            }).join("") + "</ul>");
-        },
-    }); 
+    var URL_DATOS = "{% url 'datos_de_viaje_pruba' %}";
+    var URL_GUARDAR = "{% url 'guardar_datos' %}";
+
+    var editando = false;
+    var CAMPOS = ["codigo_docente", "nombres", "apellidos", "especialidad"];
+
+    function mostrarMensaje(texto, esError) {
+        $("#mensaje")
+            .text(texto || "")
+            .toggleClass("error", !!esError);
+    }
+
+    function crearInput(campo, valor) {
+        return $("<input>", {
+            type: "text",
+            "data-campo": campo,
+            value: valor == null ? "" : valor
+        });
+    }
+
+    function crearFila(docente) {
+        var $fila = $("<tr>").attr("data-id", docente.id || "");
+
+        CAMPOS.forEach(function (campo) {
+            $fila.append($("<td>").append(crearInput(campo, docente[campo])));
+        });
+
+        return $fila;
+    }
+
+    function renderTabla(docentes) {
+        var $tabla = $("<table>", { id: "tabla-docentes" });
+        var $cabecera = $("<thead>").append(
+            $("<tr>").append(
+                $("<th>").text("Código"),
+                $("<th>").text("Nombres"),
+                $("<th>").text("Apellidos"),
+                $("<th>").text("Especialidad")
+            )
+        );
+        var $cuerpo = $("<tbody>");
+
+        docentes.forEach(function (docente) {
+            $cuerpo.append(crearFila(docente));
+        });
+
+        $tabla.append($cabecera, $cuerpo);
+        $("#Contenedores").empty().append($tabla);
+    }
+
+    function setModoEdicion(activo) {
+        editando = activo;
+        $("#tabla-docentes input").prop("disabled", !activo);
+        $("#editar").text(activo ? "Cancelar" : "Editar");
+        $("#guardar, #agregar").prop("disabled", !activo);
+    }
+
+    function cargar() {
+        $.ajax({
+            url: URL_DATOS,
+            type: "GET",
+            dataType: "json"
+        })
+            .done(function (data) {
+                renderTabla(data.datos || []);
+                setModoEdicion(false);
+                mostrarMensaje("");
+            })
+            .fail(function () {
+                mostrarMensaje("No se pudieron cargar los docentes.", true);
+            });
+    }
+
+    function recolectarFilas() {
+        var filas = [];
+
+        $("#tabla-docentes tbody tr").each(function () {
+            var $fila = $(this);
+            var fila = { id: $fila.attr("data-id") || null };
+
+            CAMPOS.forEach(function (campo) {
+                fila[campo] = ($fila.find('[data-campo="' + campo + '"]').val() || "").trim();
+            });
+
+            var vacia = CAMPOS.every(function (campo) {
+                return !fila[campo];
+            });
+
+            if (!vacia) {
+                filas.push(fila);
+            }
+        });
+
+        return filas;
+    }
+
+    $("#recargar").click(cargar);
+
+    $("#editar").click(function () {
+        if (editando) {
+            cargar();
+        } else {
+            setModoEdicion(true);
+            mostrarMensaje("Modo edición activado. Cambia los datos y pulsa Guardar.");
+        }
+    });
+
+    $("#agregar").click(function () {
+        $("#tabla-docentes tbody").append(crearFila({}));
+        $("#tabla-docentes tbody input").prop("disabled", false);
+    });
+
+    $("#guardar").click(function () {
+        var filas = recolectarFilas();
+
+        if (!filas.length) {
+            mostrarMensaje("No hay datos para guardar.", true);
+            return;
+        }
+
+        var $boton = $(this).prop("disabled", true);
+        mostrarMensaje("Guardando...");
+
+        $.ajax({
+            url: URL_GUARDAR,
+            type: "POST",
+            dataType: "json",
+            data: {
+                csrfmiddlewaretoken: $('input[name="csrfmiddlewaretoken"]').val(),
+                docentes: JSON.stringify(filas)
+            }
+        })
+            .done(function (data) {
+                mostrarMensaje(data.mensaje || "Datos guardados correctamente.");
+                cargar();
+            })
+            .fail(function (xhr) {
+                var respuesta = xhr.responseJSON || {};
+                var detalle = (respuesta.errores || []).join(" ");
+                mostrarMensaje(
+                    detalle || respuesta.error || "No se pudieron guardar los datos.",
+                    true
+                );
+                $boton.prop("disabled", false);
+            });
+    });
+
+    cargar();
 </script>
 
 </body>
